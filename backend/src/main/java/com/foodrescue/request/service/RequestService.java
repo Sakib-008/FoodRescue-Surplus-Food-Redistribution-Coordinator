@@ -67,7 +67,7 @@ public class RequestService {
         DonationView donation = inventory.getForRequest(request.getDonationId());
         requireDonor(donation, donorId);
         request.transitionTo(RequestStatus.ACCEPTED);
-        // inventory.reserve(request.getDonationId(), request.getQuantityRequested());
+        inventory.reserve(request.getDonationId(), request.getQuantityRequested());
         pickups.createForRequest(request.getId());
         requests.save(request);
         publisher.publishEvent(new RequestDecidedEvent(requestId, donation.id(), donorId, request.getRecipientId(),
