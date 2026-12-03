@@ -251,14 +251,14 @@ Environment variables: `DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD` (or `DB
 ```bash
 cd backend
 mvn test        # 34 unit tests (*Test, JUnit 5 + Mockito) — no database needed
-mvn verify      # + 14 integration tests (*IT, @SpringBootTest + MockMvc) against a Testcontainers PostgreSQL 16 — needs Docker
+mvn verify      # + 17 integration tests (*IT, @SpringBootTest + MockMvc) against a Testcontainers PostgreSQL 16 — needs Docker
 ```
 
 | Member | Unit tests | Integration tests |
 |---|---|---|
 | 1 — platform | AuthServiceTest (5), JwtServiceTest (2), AdminServiceTest (2), UserDirectoryAdapterTest (1), ExportableReportTest (1) | AuthControllerIT (3), AdminControllerIT (2) |
 | 2 — donation | DonationServiceTest (4), DonationInventoryServiceImplTest (3), DonationStatusTest (1), CategoryServiceTest (1), MatchingStrategyTest (2), DistanceCalculatorTest (1), AllergenCatalogProxyTest (1) | DonationControllerIT (3), CategoryControllerIT (1) |
-| 3 — distribution | RequestServiceTest (4), PickupServiceTest (3), PickupStatusTest (1), NotificationFactoryTest (2) | RequestControllerIT (3), PickupControllerIT (2) |
+| 3 — distribution | RequestServiceTest (4), PickupServiceTest (3), PickupStatusTest (1), NotificationFactoryTest (2) | RequestControllerIT (4), PickupControllerIT (4) — incl. concurrent cancel/collect and simultaneous final deliveries |
 
 24 of the 34 unit tests are service-layer tests (AuthService, JwtService, AdminService, DonationService, DonationInventoryService, CategoryService, RequestService, PickupService); the rest test the state machines and the design-pattern classes.
 
@@ -297,7 +297,7 @@ flowchart LR
   B -- "passes, push to main" --> C["Deploy to Render<br/>POST deploy hook"] --> D["poll /actuator/health<br/>until UP"]
 ```
 
-* **Build and test** runs on every push and PR to `main` / `develop`: all 48 tests (integration tests use Testcontainers — Docker is available on GitHub runners), the frontend build and the Docker image build. Test reports are uploaded as an artifact.
+* **Build and test** runs on every push and PR to `main` / `develop`: all 51 tests (integration tests use Testcontainers — Docker is available on GitHub runners), the frontend build and the Docker image build. Test reports are uploaded as an artifact.
 * **Deploy to Render** runs only after a push to `main` (i.e. a merged release PR) and only if the first job passed.
 * Branch protection makes the check required, so a red pipeline blocks the merge.
 
@@ -329,7 +329,7 @@ On a feature branch, break a rule on purpose, e.g. in `RequestService.accept` re
 | CRUD for ≥ 3 entities | User, FoodCategory, Donation, DonationRequest |
 | Global exception handling | `GlobalExceptionHandler` + `ApiException` + common `ApiResponse` |
 | ≥ 6 tables, 1:M, M:1, M:M | 8 tables (§3): FoodCategory 1:M Donation, Donation M:1 FoodCategory, Donation M:M Allergen |
-| ≥ 20 unit tests (service layer), ≥ 10 integration tests (controller layer) in CI | 34 unit (24 of them service layer), 14 integration with MockMvc + `@SpringBootTest` (§7.3), run by `mvn verify` in CI |
+| ≥ 20 unit tests (service layer), ≥ 10 integration tests (controller layer) in CI | 34 unit (24 of them service layer), 17 integration with MockMvc + `@SpringBootTest` (§7.3), run by `mvn verify` in CI |
 | Dockerfile + compose (app + PostgreSQL), env vars, `docker compose up --build` | `Dockerfile`, `docker-compose.yml`, `.env.example` |
 | main protected, develop, feature branches, PR with ≥ 1 approval | §8, `scripts/setup-github.sh` |
 | GitHub Actions build/test/deploy from main | §9 |
@@ -339,14 +339,12 @@ On a feature branch, break a rule on purpose, e.g. in `RequestService.accept` re
 | Bonus: deployment on a second platform | not included (optional) |
 | Roles ADMIN / SELLER / BUYER | ADMIN / DONOR (seller side) / RECIPIENT (buyer side), plus VOLUNTEER (§1) |
 
-## 11. Verification status (honest)
+## 11. Verification status
 
-Verified while preparing this package: Flyway migrations V1–V21 apply on PostgreSQL 16 and produce the 8 tables;
-every JPA entity column matches the schema; the demo seed and un-seed scripts run cleanly; the frontend production
-build succeeds; all YAML files (compose, CI, Render, monitoring) parse. The framework-free design-pattern classes
-(DistanceCalculator, the report Bridge classes, the notification Flyweight) were compiled with `javac` and their
-behaviour checked (same instance, CSV/text output incl. escaping, template sharing and message text).
-
-Not executed in the preparation environment (no Maven Central access and no Docker daemon there): the Maven build,
-the 48 Java tests, `docker compose up --build`, the GitHub Actions run and the Render deployment. Run `mvn verify` and
-`docker compose up --build` once locally before the first push; the first CI run on GitHub is the authoritative check.
+* **GitHub Actions** runs `mvn -B verify` on every pull request: all 51 tests (34 unit, 17 integration against
+  PostgreSQL 16 via Testcontainers) pass, the frontend builds and the Docker image builds. The branch protection makes
+  this check required, so nothing reaches `develop` or `main` without it.
+* The CI failure demonstration is in PR #6: an intentionally removed stock reservation turned the pipeline red, the fix
+  turned it green again.
+* Flyway migrations V1–V21 create the 8 tables; `docker compose up --build` starts the app with PostgreSQL locally.
+* Render deployment: see §9 (done by the Team Lead after the release to `main`).
