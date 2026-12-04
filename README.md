@@ -6,6 +6,8 @@ a volunteer picks it up and delivers it. Everyone involved is notified at each s
 is expired automatically, and an admin sees statistics and a "food rescued" report.
 
 CSE 3220 Software Engineering Lab project — 3 members. Work split and file ownership: [`docs/TEAM_ALLOCATION.md`](docs/TEAM_ALLOCATION.md).
+System design with UML and architecture diagrams (use case, class, sequence, state, activity, deployment,
+component, design patterns): [`docs/DESIGN.md`](docs/DESIGN.md).
 
 | | |
 |---|---|
@@ -16,6 +18,15 @@ CSE 3220 Software Engineering Lab project — 3 members. Work split and file own
 | DevOps | Docker, Docker Compose, GitHub Actions, Render |
 | API docs | Swagger UI at `/swagger-ui.html` |
 | Bonus | Spring Boot Actuator + Prometheus + Grafana (compose profile `monitoring`) |
+
+**Live deployments**
+
+| Platform | URL |
+|---|---|
+| Render (required) | https://foodrescue-k59n.onrender.com |
+| Azure Container Apps + Neon (bonus) | https://foodrescue.wonderfulsmoke-03208198.eastasia.azurecontainerapps.io |
+
+Both run on free tiers and sleep when idle — the first request can take about a minute.
 
 ---
 
