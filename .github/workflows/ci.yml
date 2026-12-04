@@ -65,3 +65,30 @@ jobs:
             sleep 15
           done
           echo "App did not become healthy in time"; exit 1
+
+  # Second deployment (bonus): every release on main publishes the image to GitHub Container Registry.
+  # Azure Container Apps runs ghcr.io/<owner>/foodrescue:latest (see README, "Second deployment: Azure").
+  publish-image:
+    name: Publish image to GHCR
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ghcr.io/<owner>/foodrescue
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/foodrescue"
+          docker build -t "$IMAGE:latest" -t "$IMAGE:${GITHUB_SHA::7}" .
+          docker push --all-tags "$IMAGE"
+          echo "Pushed $IMAGE:latest and $IMAGE:${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"

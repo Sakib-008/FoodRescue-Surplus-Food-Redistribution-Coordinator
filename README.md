@@ -295,10 +295,13 @@ flowchart LR
   A["push / PR<br/>main, develop"] --> B["Build and test<br/>mvn -B verify (unit + IT)<br/>npm ci && npm run build<br/>docker build"]
   B -- "fails" --> X["PR blocked<br/>(required check)"]
   B -- "passes, push to main" --> C["Deploy to Render<br/>POST deploy hook"] --> D["poll /actuator/health<br/>until UP"]
+  B -- "passes, push to main" --> E["Publish image<br/>ghcr.io/&lt;owner&gt;/foodrescue:latest"] --> F["Azure Container Apps<br/>(second deployment)"]
 ```
 
 * **Build and test** runs on every push and PR to `main` / `develop`: all 51 tests (integration tests use Testcontainers — Docker is available on GitHub runners), the frontend build and the Docker image build. Test reports are uploaded as an artifact.
 * **Deploy to Render** runs only after a push to `main` (i.e. a merged release PR) and only if the first job passed.
+* **Publish image to GHCR** (also only on `main`) pushes the same Docker image to GitHub Container Registry as
+  `ghcr.io/<owner>/foodrescue:latest` and `:<commit>`; the second deployment on Azure runs that image.
 * Branch protection makes the check required, so a red pipeline blocks the merge.
 
 ### Deploying to Render (one time)
@@ -309,6 +312,45 @@ flowchart LR
 4. Merge a PR into `main` → the Deploy job triggers Render and waits until the new version reports healthy.
 
 (Free Render instances sleep when idle; the first request can take ~1 minute.)
+
+### Second deployment: Azure Container Apps + Neon PostgreSQL (bonus)
+
+The same Docker image also runs on **Azure Container Apps** (Azure for Students subscription, no credit card), with
+the database on **Neon** (serverless PostgreSQL, free plan). Both scale to zero when idle, like Render's free tier.
+
+```
+GitHub Actions (main) ──push──► ghcr.io/<owner>/foodrescue:latest ──pull──► Azure Container App ──JDBC/SSL──► Neon PostgreSQL
+```
+
+One-time setup:
+
+1. **Database (Neon):** neon.tech → sign up with GitHub → **New project** `foodrescue`, PostgreSQL 16, region
+   *AWS Asia Pacific (Singapore)*. In **Connect**, switch *Connection pooling* **off** and note host, database
+   (`neondb`), role and password.
+2. **Image:** merge a release into `main` once, so the *Publish image to GHCR* job runs. Then GitHub → your profile →
+   **Packages → foodrescue → Package settings → Change visibility → Public** (Azure pulls it without credentials).
+3. **App (Azure portal → Create a resource → Container App):**
+   * *Basics:* subscription **Azure for Students**, new resource group `foodrescue-rg`, name `foodrescue`,
+     a region the subscription allows, new Container Apps environment (Consumption).
+   * *Container:* untick *Use quickstart image*; image source **Docker Hub or other registries**, type **Public**,
+     registry `ghcr.io`, image `<owner>/foodrescue:latest`; **0.5 CPU, 1 Gi** memory. Environment variables:
+
+     | Name | Value |
+     |---|---|
+     | `DB_URL` | `jdbc:postgresql://<neon-host>/neondb?sslmode=require` |
+     | `DB_USER` / `DB_PASSWORD` | Neon role and password |
+     | `JWT_SECRET` | random string, at least 32 characters |
+     | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | the first admin account |
+
+   * *Ingress:* enabled, **accepting traffic from anywhere**, target port **8080**.
+   * **Review + create.** Then *Application → Scale*: min replicas **0**, max **1**.
+4. Open the **Application Url** + `/actuator/health` → `{"status":"UP"}` (the first request after idle takes ~1 min).
+
+Updating after a new release: the CI pushes a new `:latest`; in the Container App open **Revisions and replicas →
+Create new revision** (same settings) so Azure pulls the new image.
+
+Cost: 0.5 vCPU / 1 GiB that scales to zero stays within Container Apps' monthly free grant (180,000 vCPU-s,
+360,000 GiB-s, 2 M requests), and Neon's free plan needs no card, so the student credit is not used.
 
 ### Demonstrating a failing pipeline
 
@@ -333,10 +375,10 @@ On a feature branch, break a rule on purpose, e.g. in `RequestService.accept` re
 | Dockerfile + compose (app + PostgreSQL), env vars, `docker compose up --build` | `Dockerfile`, `docker-compose.yml`, `.env.example` |
 | main protected, develop, feature branches, PR with ≥ 1 approval | §8, `scripts/setup-github.sh` |
 | GitHub Actions build/test/deploy from main | §9 |
-| Deployment | Render (`render.yaml`) |
+| Deployment | Render (`render.yaml`), plus Azure Container Apps (bonus, §9) |
 | Design patterns | §5: all six lab patterns (Singleton, Factory, Adapter, Bridge, Proxy, Flyweight) + State, Strategy, Observer, Facade |
 | Bonus: monitoring | Actuator + Prometheus + Grafana |
-| Bonus: deployment on a second platform | not included (optional) |
+| Bonus: deployment on a second platform | Azure Container Apps + Neon PostgreSQL, image published by CI to GHCR (§9) |
 | Roles ADMIN / SELLER / BUYER | ADMIN / DONOR (seller side) / RECIPIENT (buyer side), plus VOLUNTEER (§1) |
 
 ## 11. Verification status
@@ -347,4 +389,4 @@ On a feature branch, break a rule on purpose, e.g. in `RequestService.accept` re
 * The CI failure demonstration is in PR #6: an intentionally removed stock reservation turned the pipeline red, the fix
   turned it green again.
 * Flyway migrations V1–V21 create the 8 tables; `docker compose up --build` starts the app with PostgreSQL locally.
-* Render deployment: see §9 (done by the Team Lead after the release to `main`).
+* Deployments: Render (required) and Azure Container Apps (bonus), both described in §9.
