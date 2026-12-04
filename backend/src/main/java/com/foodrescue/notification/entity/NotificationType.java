@@ -1,0 +1,6 @@
+package com.foodrescue.notification.entity;
+
+public enum NotificationType {
+    REQUEST_SUBMITTED, REQUEST_ACCEPTED, REQUEST_REJECTED, REQUEST_CANCELLED,
+    PICKUP_ASSIGNED, PICKUP_DELIVERED, DONATION_EXPIRING
+}
