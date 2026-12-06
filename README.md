@@ -106,7 +106,6 @@ malformed JSON / wrong parameter types (400), `AccessDeniedException` (403), aut
 ---
 
 ## 3. Database (8 tables, Flyway)
-
 ```mermaid
 erDiagram
   users ||--o{ donations : "donates (1:M)"
@@ -118,14 +117,61 @@ erDiagram
   users ||--o{ pickup_tasks : "volunteers for (1:M)"
   users ||--o{ notifications : "receives (1:M)"
 
-  users { bigint id PK; varchar email UK; varchar password_hash; varchar role; boolean enabled; int token_version; float lat; float lng }
-  food_categories { bigint id PK; varchar name UK }
-  allergens { bigint id PK; varchar name UK }
-  donations { bigint id PK; bigint donor_id FK; bigint category_id FK; varchar food_name; numeric quantity_total; numeric quantity_available; varchar unit; timestamptz expiry_at; varchar status }
-  donation_allergens { bigint donation_id PK; bigint allergen_id PK }
-  donation_requests { bigint id PK; bigint donation_id FK; bigint recipient_id FK; numeric quantity_requested; varchar status }
-  pickup_tasks { bigint id PK; bigint request_id FK; bigint volunteer_id FK; varchar status; timestamptz collected_at; timestamptz delivered_at }
-  notifications { bigint id PK; bigint user_id FK; varchar type; text message; boolean read_flag }
+  users {
+    bigint id PK
+    varchar email UK
+    varchar password_hash
+    varchar role
+    boolean enabled
+    int token_version
+    float lat
+    float lng
+  }
+  food_categories {
+    bigint id PK
+    varchar name UK
+  }
+  allergens {
+    bigint id PK
+    varchar name UK
+  }
+  donations {
+    bigint id PK
+    bigint donor_id FK
+    bigint category_id FK
+    varchar food_name
+    numeric quantity_total
+    numeric quantity_available
+    varchar unit
+    timestamptz expiry_at
+    varchar status
+  }
+  donation_allergens {
+    bigint donation_id PK
+    bigint allergen_id PK
+  }
+  donation_requests {
+    bigint id PK
+    bigint donation_id FK
+    bigint recipient_id FK
+    numeric quantity_requested
+    varchar status
+  }
+  pickup_tasks {
+    bigint id PK
+    bigint request_id FK
+    bigint volunteer_id FK
+    varchar status
+    timestamptz collected_at
+    timestamptz delivered_at
+  }
+  notifications {
+    bigint id PK
+    bigint user_id FK
+    varchar type
+    text message
+    boolean read_flag
+  }
 ```
 
 Relationships in JPA (inside the donation module): `Donation @ManyToOne FoodCategory` (M:1),
